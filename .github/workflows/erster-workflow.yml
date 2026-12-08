@@ -1,0 +1,29 @@
+name: Erster Workflow
+run-name: ${{ github.actor }} testet GitHub Actions
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hallo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Begrüßung
+        run: echo "Ausgelöst durch ${{ github.event_name }} auf ${{ github.ref_name }}"
+
+      - name: Vor dem Checkout
+        run: ls -la
+
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Nach dem Checkout
+        run: |
+          ls -la
+          echo "Runner-Betriebssystem: $RUNNER_OS"
+          cat /etc/os-release | head -n 2
+          whoami
