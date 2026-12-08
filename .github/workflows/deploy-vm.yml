@@ -1,0 +1,53 @@
+name: Deploy auf Azure-VM
+
+on:
+  push:
+    branches: [main]
+    paths: ["demo.html", ".github/workflows/deploy-vm.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy-vm          # nie zwei Deployments gleichzeitig
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_USER: ${{ secrets.VM_USER }}
+    steps:
+      - name: 1. Code abrufen
+        uses: actions/checkout@v5
+
+      - name: 2. SSH einrichten
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: 3. Webserver sicherstellen
+        run: |
+          ssh "$VM_USER@$VM_HOST" '
+            if ! command -v nginx >/dev/null; then
+              sudo apt-get update -qq
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx
+            fi
+            sudo systemctl enable --now nginx'
+
+      - name: 4. Seite ausliefern
+        run: |
+          scp demo.html "$VM_USER@$VM_HOST:/tmp/demo.html"
+          ssh "$VM_USER@$VM_HOST" 'sudo install -m 644 /tmp/demo.html /var/www/html/demo.html && rm /tmp/demo.html'
+
+      - name: 5. Prüfen
+        run: curl --fail --silent "http://$VM_HOST/demo.html" | grep "Hallo aus der Pipeline"
+
+      - name: Schlüssel vom Runner entfernen
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
