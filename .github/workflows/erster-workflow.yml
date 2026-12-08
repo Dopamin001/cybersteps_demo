@@ -9,6 +9,12 @@ permissions:
   contents: read
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Demo
+      run: echo "The key is ${{ secrets.DEMO_KEY }}"
+    
   hallo:
     runs-on: ubuntu-latest
     steps:
